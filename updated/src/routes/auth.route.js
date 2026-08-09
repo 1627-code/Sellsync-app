@@ -9,9 +9,24 @@ import { signUp, login, getMe, updateUser, forgotPassword, deactivateUser } from
 import { verifyEmail } from "../controller/verifyEmail.controller.js";
 import { resetPassword } from "../controller/resetPassword.controller.js";
 import { protect, authorize } from "../middleware/auth.middleware.js";
+import { rateLimit } from "../middleware/rateLimiter.middleware.js";
 
 // Create a new router instance for authentication-related routes
 const router = Router();
+
+// Limit repeated password-reset requests from the same IP
+// Prevents email spam and brute-forcing the 6-digit reset code
+const forgotPasswordLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: "Too many reset requests. Please try again in 15 minutes."
+});
+
+const resetPasswordLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: "Too many reset attempts. Please try again in 15 minutes."
+});
 
 /**
  * POST /api/auth/signUp
@@ -35,7 +50,7 @@ router.get("/verify-email", verifyEmail);
  * Sends reset email with token to user's registered email address
  * Access: Public
  */
-router.post("/forgotPassword", forgotPassword);
+router.post("/forgotPassword", forgotPasswordLimiter, forgotPassword);
 
 /**
  * POST /api/auth/reset-Password
@@ -43,7 +58,7 @@ router.post("/forgotPassword", forgotPassword);
  * Updates password and clears reset token
  * Access: Public (token-based)
  */
-router.post("/reset-password", resetPassword);
+router.post("/reset-password", resetPasswordLimiter, resetPassword);
 
 /**
  * POST /api/auth/login

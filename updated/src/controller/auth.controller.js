@@ -329,33 +329,26 @@ const forgotPassword = async (req, res) => {
             where: { email },
         });
 
-        if(!user) return res.status(404).json({
-            message: "Invalid Credentials!"
-        });
+        // Always return the same generic response whether or not the account
+        // exists, so attackers cannot tell which emails are registered.
+        // A code is only generated and emailed when the account exists and is active.
+        if (user && user.isActive) {
+            const code = String(Math.floor(100000 + Math.random() * 900000));
+            const expiry = new Date(Date.now() + 1000 * 60 * 15);
 
-        if (!user.isActive) {
-            return res.status(401).json({
-                success: false,
-                message: 'Account is deactivated. Contact administrator.'
+            await prisma.user.update({
+                where: { id: user.id },
+                data: {
+                    resetPasswordToken: code,
+                    resetPasswordExpiry: expiry
+                }
             });
+
+            await sendResetEmail(email, code);
         }
 
-        const code = String(Math.floor(100000 + Math.random() * 900000));
-        const expiry = new Date(Date.now() + 1000 * 60 * 15);
-
-        await prisma.user.update({
-            where: { id: user.id },
-            data: {
-                resetPasswordToken: code,
-                resetPasswordExpiry: expiry
-            }
-        });
-
-        await sendResetEmail(email, code);
-
         res.status(200).json({ 
-            message: "If that email exists, a reset code has been sent.",
-            email: email
+            message: "If that email exists, a reset code has been sent."
         });
 
     } catch (error) {
